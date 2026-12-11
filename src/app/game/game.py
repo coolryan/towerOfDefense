@@ -141,6 +141,24 @@ levels = {
     },
 }
 
+# The tower bar: a row of square tiles along the bottom of the screen, one for
+# each tower type. Adding a type to TowerType adds a tile for it here too.
+TILE_WIDTH = 84
+TILE_GAP = 12
+TILE_ICON_HEIGHT = 50
+
+def make_tower_tiles():
+    """Return a {tower type: rectangle} dictionary, with the row of tiles centered."""
+    count = len(TowerType)
+    bar_width = count * TILE_WIDTH + (count - 1) * TILE_GAP
+    left = (SCREEN_WIDTH - bar_width) / 2
+    return {
+        tower_type: arcade.LBWH(left + i * (TILE_WIDTH + TILE_GAP), TILE_GAP, TILE_WIDTH, TILE_WIDTH)
+        for i, tower_type in enumerate(TowerType)
+    }
+
+TOWER_TILES = make_tower_tiles()
+
 # The button shown in the middle of the screen when the game ends
 RESTART_BUTTON = arcade.XYWH(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 80, 240, 60)
 
@@ -182,13 +200,20 @@ class TowerDefenseGame(arcade.Window):
         self.enemy_spacing = 0.75  # seconds between enemies in the same phrase, so they don't stack
         self.tower_spot_size = 0  # set in setup() to match the tower's width
         self.occupied_spots = set()  # tower locations that already have a tower
+        self.tower_icon = None  # picture for the tower bar, set in setup()
 
     def setup(self):
         self.reset()
 
         # We start with no towers. Tower spots are squares as wide as a tower,
         # marking where its base goes, so measure a sample tower for the size.
-        self.tower_spot_size = Tower(0, 0).width
+        sample_tower = Tower(0, 0)
+        self.tower_spot_size = sample_tower.width
+
+        # The tower image has a lot of empty space around it, so cut that off
+        # to get a picture that fills the tiles in the tower bar.
+        left, top, right, bottom = sample_tower.texture.image.getbbox()
+        self.tower_icon = sample_tower.texture.crop(left, top, right - left, bottom - top)
 
         # Create an enemy
 
@@ -324,29 +349,15 @@ class TowerDefenseGame(arcade.Window):
         arcade.draw_text(f"Level: {self.current_level}", 10, 620, arcade.color.BLACK, 20)
         arcade.draw_text(f"Lives: {self.lives}", 10, 590, arcade.color.BLACK, 20)
         arcade.draw_text(f"Gold: {self.gold}", 10, 560, arcade.color.BLACK, 20)
-        selected = self.selected_tower_type.value
-        arcade.draw_text(
-            f"Selected: {selected.name} Tower (${selected.cost})",
-            10,
-            530,
-            arcade.color.BLACK,
-            14,
-        )
-        tower_keys_text = ", ".join(
-            f"[{i}] {tower_type.value.name} ${tower_type.value.cost}"
-            for i, tower_type in enumerate(TowerType, start=1)
-        )
-        arcade.draw_text(
-            f"Keys: {tower_keys_text}",
-            10,
-            500,
-            arcade.color.BLACK,
-            12,
-        )
 
         # Draw ghost tower on mouse hover, with the selected tower's range around it
-        arcade.draw_circle_filled(self.mouse_x, self.mouse_y, 20, (0, 0, 255, 100))
-        arcade.draw_circle_outline(self.mouse_x, self.mouse_y, selected.range, (0, 0, 255, 100), 2)
+        # (but not over the tower bar, where you're picking a tower, not placing one)
+        if self.find_tower_tile(self.mouse_x, self.mouse_y) is None:
+            selected = self.selected_tower_type.value
+            arcade.draw_circle_filled(self.mouse_x, self.mouse_y, 20, (0, 0, 255, 100))
+            arcade.draw_circle_outline(self.mouse_x, self.mouse_y, selected.range, (0, 0, 255, 100), 2)
+
+        self.draw_tower_bar()
 
         if self.game_over:
             arcade.draw_text(
@@ -375,6 +386,38 @@ class TowerDefenseGame(arcade.Window):
                 anchor_y="center",
             )
 
+    def draw_tower_bar(self):
+        """Draw a tile for each tower type, with the selected one lit up."""
+        for number, (tower_type, tile) in enumerate(TOWER_TILES.items(), start=1):
+            stats = tower_type.value
+
+            if tower_type == self.selected_tower_type:
+                tile_color, text_color, too_expensive_color = (255, 255, 255, 215), arcade.color.BLACK, arcade.color.RED
+            else:
+                tile_color, text_color, too_expensive_color = (0, 0, 0, 190), arcade.color.WHITE, (255, 130, 130)
+
+            # The label turns red when you can't afford the tower
+            label_color = text_color if self.gold >= stats.cost else too_expensive_color
+
+            arcade.draw_rect_filled(tile, tile_color)
+
+            icon_width = TILE_ICON_HEIGHT * self.tower_icon.width / self.tower_icon.height
+            icon = arcade.XYWH(tile.x, tile.y + 9, icon_width, TILE_ICON_HEIGHT)
+            arcade.draw_texture_rect(self.tower_icon, icon, color=stats.color)
+
+            # The number key that selects this tower
+            arcade.draw_text(
+                str(number), tile.left + 7, tile.top - 7, text_color, 14, anchor_y="top", bold=True
+            )
+            arcade.draw_text(
+                f"{stats.name} ${stats.cost}", tile.x, tile.bottom + 6, label_color, 10, anchor_x="center"
+            )
+
+    def select_tower(self, tower_type):
+        """Choose which tower type the next click on a tower spot will build."""
+        self.selected_tower_type = tower_type
+        print(f"selected {tower_type.value.name} Tower")
+
     # --- Keyboard Events ---
     def on_key_press(self, symbol: int, modifiers: int):
         """
@@ -387,8 +430,7 @@ class TowerDefenseGame(arcade.Window):
             tower_types = list(TowerType)
             index = TOWER_KEYS.index(symbol)
             if index < len(tower_types):
-                self.selected_tower_type = tower_types[index]
-                print(f"selected {self.selected_tower_type.value.name} Tower")
+                self.select_tower(tower_types[index])
         elif symbol == arcade.key.ESCAPE:
             self.close()
     
@@ -417,6 +459,12 @@ class TowerDefenseGame(arcade.Window):
             return
 
         if button == arcade.MOUSE_BUTTON_LEFT:
+            # Clicking a tile in the tower bar selects that tower type
+            clicked_type = self.find_tower_tile(x, y)
+            if clicked_type is not None:
+                self.select_tower(clicked_type)
+                return
+
             # Spend gold & place a tower, but only on an empty tower spot
             spot = self.find_tower_spot(x, y)
             if spot is None:
@@ -433,6 +481,13 @@ class TowerDefenseGame(arcade.Window):
         elif button == arcade.MOUSE_BUTTON_RIGHT:
             self.dragging = True
             print("Started right-click drag mode.")
+
+    def find_tower_tile(self, x, y):
+        """Return the tower type whose tile is under (x, y), or None if there isn't one."""
+        for tower_type, tile in TOWER_TILES.items():
+            if tile.point_in_rect((x, y)):
+                return tower_type
+        return None
 
     def find_tower_spot(self, x, y):
         """Return the empty tower spot under (x, y), or None if there isn't one."""
