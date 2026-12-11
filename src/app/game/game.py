@@ -112,11 +112,11 @@ levels = {
                     },
                     {
                         "time": 5,
-                        "enemyLevels": [1, 1, 10]
+                        "enemyLevels": [1, 1, 2, 2]
                     },
                     {
                         "time": 10,
-                        "enemyLevels": [1,1, 50]
+                        "enemyLevels": [1,1, 2, 2, 2, 2, 2]
                     }
                 ]
             },
@@ -129,11 +129,11 @@ levels = {
                     },
                     {
                         "time": 5,
-                        "enemyLevels": [2,1,100]
+                        "enemyLevels": [3, 3, 3]
                     },
                     {
                         "time": 10,
-                        "enemyLevels": [2,2,20]
+                        "enemyLevels": [3, 3, 3, 3, 3]
                     }
                 ]
             }
