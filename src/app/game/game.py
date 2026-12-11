@@ -141,6 +141,9 @@ levels = {
     },
 }
 
+# The button shown in the middle of the screen when the game ends
+RESTART_BUTTON = arcade.XYWH(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 80, 240, 60)
+
 class TowerDefenseGame(arcade.Window):
     """
     Main application class.
@@ -153,10 +156,11 @@ class TowerDefenseGame(arcade.Window):
         super().__init__(SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_TITLE)
         self.background_textures = []
 
-        # game state variables
-        self.gold = 100
-        self.lives = 20  # lose one each time an enemy makes it to the exit
-        self.game_over = False
+        # game state variables (reset() sets the starting values)
+        self.gold = 0
+        self.lives = 0  # lose one each time an enemy makes it to the exit
+        self.game_over = False  # True once the game ends, whether you won or lost
+        self.won = False  # True if the game ended because you beat the last level
         self.mouse_x, self.mouse_y = 0, 0
         self.selected_tower_type = TowerType.BASIC
         self.dragging = False
@@ -169,7 +173,7 @@ class TowerDefenseGame(arcade.Window):
         self.projectile_list = []
 
         #self.enemy_path = [(0, 360), (1280, 360)]  # walk straight across the middle of the screen
-        # These are filled in by load_level(), which setup() calls
+        # These are filled in by load_level(), which reset() calls
         self.enemy_path = []
         self.tower_locations = []
         self.spawn_schedule = []  # (spawn time, enemy level) for every enemy still to come
@@ -180,7 +184,7 @@ class TowerDefenseGame(arcade.Window):
         self.occupied_spots = set()  # tower locations that already have a tower
 
     def setup(self):
-        self.load_level(self.current_level)
+        self.reset()
 
         # We start with no towers. Tower spots are squares as wide as a tower,
         # marking where its base goes, so measure a sample tower for the size.
@@ -192,9 +196,19 @@ class TowerDefenseGame(arcade.Window):
         # self.enemy_list.append(enemy)
 
     def reset(self):
-        """Reset the game to the initial state."""
-        # Do changes needed to restart the game here if you want to support that
-        pass
+        """Start a new game from level 1. Used at launch and by the restart button."""
+        self.gold = 100
+        self.lives = 20
+        self.game_over = False
+        self.won = False
+        self.selected_tower_type = TowerType.BASIC
+
+        self.enemy_list.clear()
+        self.tower_list.clear()
+        self.projectile_list.clear()
+        self.occupied_spots.clear()
+
+        self.load_level(1)
 
     def load_level(self, level_number):
         """Point the map, enemy path, tower spots and enemy waves at the given level."""
@@ -228,6 +242,7 @@ class TowerDefenseGame(arcade.Window):
         """Move on to the next level, or end the game after the last one."""
         if self.current_level >= len(levels):
             self.game_over = True
+            self.won = True
             return
 
         self.load_level(self.current_level + 1)
@@ -244,6 +259,8 @@ class TowerDefenseGame(arcade.Window):
 
             if self.level_ended():
                 self.advance_level()
+                if self.game_over:
+                    return
 
             ## Add enemies
             self.enemy_list.update()
@@ -333,14 +350,29 @@ class TowerDefenseGame(arcade.Window):
 
         if self.game_over:
             arcade.draw_text(
-                "GAME OVER",
+                "YOU WIN!" if self.won else "GAME OVER",
                 SCREEN_WIDTH / 2,
                 SCREEN_HEIGHT / 2,
-                arcade.color.RED,
+                arcade.color.GOLD if self.won else arcade.color.RED,
                 64,
                 anchor_x="center",
                 anchor_y="center",
                 bold=True,
+            )
+
+            # Restart button, lighter while the mouse is over it
+            hovering = RESTART_BUTTON.point_in_rect((self.mouse_x, self.mouse_y))
+            button_color = arcade.color.GRAY if hovering else arcade.color.DARK_SLATE_GRAY
+            arcade.draw_rect_filled(RESTART_BUTTON, button_color)
+            arcade.draw_rect_outline(RESTART_BUTTON, arcade.color.WHITE, 3)
+            arcade.draw_text(
+                "Play Again",
+                RESTART_BUTTON.x,
+                RESTART_BUTTON.y,
+                arcade.color.WHITE,
+                24,
+                anchor_x="center",
+                anchor_y="center",
             )
 
     # --- Keyboard Events ---
@@ -378,6 +410,12 @@ class TowerDefenseGame(arcade.Window):
         """
         Called when the user presses a mouse button.
         """
+        if self.game_over:
+            # The game has ended, so the restart button is the only thing to click
+            if button == arcade.MOUSE_BUTTON_LEFT and RESTART_BUTTON.point_in_rect((x, y)):
+                self.reset()
+            return
+
         if button == arcade.MOUSE_BUTTON_LEFT:
             # Spend gold & place a tower, but only on an empty tower spot
             spot = self.find_tower_spot(x, y)
