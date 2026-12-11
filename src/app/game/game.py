@@ -169,37 +169,18 @@ class TowerDefenseGame(arcade.Window):
         self.projectile_list = []
 
         #self.enemy_path = [(0, 360), (1280, 360)]  # walk straight across the middle of the screen
-        self.enemy_path = levels.get(self.current_level).get("waypoints")
-        self.tower_locations = levels.get(self.current_level).get("towerLocations")
+        # These are filled in by load_level(), which setup() calls
+        self.enemy_path = []
+        self.tower_locations = []
+        self.spawn_schedule = []  # (spawn time, enemy level) for every enemy still to come
+        self.game_time = 0.0  # seconds since the current level started
+
+        self.enemy_spacing = 0.75  # seconds between enemies in the same phrase, so they don't stack
         self.tower_spot_size = 0  # set in setup() to match the tower's width
         self.occupied_spots = set()  # tower locations that already have a tower
-        
-        # Enemy waves: build a list of (spawn time, enemy level) for every enemy
-        # in every wave, sorted so the next enemy to spawn is always first.
-        self.game_time = 0.0  # seconds since the game started
-        self.enemy_spacing = 0.75  # seconds between enemies in the same phrase, so they don't stack
-        self.spawn_schedule = []
-        
-        for wave in levels.get(self.current_level).get("enemyWaves"):
-            for phrase in wave["phrases"]:
-                phrase_time = wave["startTime"] + phrase["time"]
-                
-                for i, level in enumerate(phrase["enemyLevels"]):
-                    self.spawn_schedule.append((phrase_time + i * self.enemy_spacing, level))
-        
-        self.spawn_schedule.sort()
 
     def setup(self):
-        image_files = [
-            levels.get(self.current_level).get("map"),
-            # "./resources/images/backgrounds/Background_medieval_4.webp",
-            # "./resources/images/backgrounds/empty-silhouette-medieval-background.jpg",
-            # "./resources/images/backgrounds/MedievalKingdom.jpg"
-        ]
-
-        for file_path in image_files:
-            texture = arcade.load_texture(file_path)
-            self.background_textures.append(texture)
+        self.load_level(self.current_level)
 
         # We start with no towers. Tower spots are squares as wide as a tower,
         # marking where its base goes, so measure a sample tower for the size.
@@ -215,27 +196,42 @@ class TowerDefenseGame(arcade.Window):
         # Do changes needed to restart the game here if you want to support that
         pass
 
-    def level_ended(self):
-        is_ended = not (self.spawn_schedule and self.spawn_schedule[0][0] <= self.game_time)
-        print(f"is level end? {is_ended}")
-    
-    def advance_level(self):
-        if self.current_level >= levels:
-            self.game_over = True
-            return
-        
-        self.current_level += 1
+    def load_level(self, level_number):
+        """Point the map, enemy path, tower spots and enemy waves at the given level."""
+        level_data = levels[level_number]
+        self.current_level = level_number
 
-        print(f"Now on level {self.current_level}")
+        self.background_textures = [arcade.load_texture(level_data["map"])]
+        self.enemy_path = level_data["waypoints"]
+        self.tower_locations = level_data["towerLocations"]
 
-        for wave in levels.get(self.current_level).get("enemyWaves"):
+        # Wave start times count from the start of the level, so restart the clock
+        self.game_time = 0.0
+
+        # Enemy waves: build a list of (spawn time, enemy level) for every enemy
+        # in every wave, sorted so the next enemy to spawn is always first.
+        self.spawn_schedule = []
+        for wave in level_data["enemyWaves"]:
             for phrase in wave["phrases"]:
                 phrase_time = wave["startTime"] + phrase["time"]
-                
-                for i, level in enumerate(phrase["enemyLevels"]):
-                    self.spawn_schedule.append((phrase_time + i * self.enemy_spacing, level))
-        
+
+                for i, enemy_level in enumerate(phrase["enemyLevels"]):
+                    self.spawn_schedule.append((phrase_time + i * self.enemy_spacing, enemy_level))
+
         self.spawn_schedule.sort()
+
+    def level_ended(self):
+        """True once every enemy has spawned and none are left on the map."""
+        return not self.spawn_schedule and not self.enemy_list
+
+    def advance_level(self):
+        """Move on to the next level, or end the game after the last one."""
+        if self.current_level >= len(levels):
+            self.game_over = True
+            return
+
+        self.load_level(self.current_level + 1)
+        print(f"Now on level {self.current_level}")
 
     def on_update(self, delta_time):
             """
@@ -243,11 +239,11 @@ class TowerDefenseGame(arcade.Window):
             Normally, you'll call update() on the sprite lists that
             need it.
             """
-            if self.level_ended():
-                self.advance_level()
-
             if self.game_over:
                 return
+
+            if self.level_ended():
+                self.advance_level()
 
             ## Add enemies
             self.enemy_list.update()
@@ -308,6 +304,7 @@ class TowerDefenseGame(arcade.Window):
             enemy.draw_health_bar()
 
         # Draw UI text
+        arcade.draw_text(f"Level: {self.current_level}", 10, 620, arcade.color.BLACK, 20)
         arcade.draw_text(f"Lives: {self.lives}", 10, 590, arcade.color.BLACK, 20)
         arcade.draw_text(f"Gold: {self.gold}", 10, 560, arcade.color.BLACK, 20)
         selected = self.selected_tower_type.value
