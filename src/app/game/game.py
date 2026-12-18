@@ -15,7 +15,7 @@ TOWER_KEYS = [
 levels = {
     # List of (x, y) coordinates represenating the turns on the map path
     1: {
-        "map": "./resources/images/backgrounds/map.gif",
+        "map": "./resources/images/maps/map.gif",
         "waypoints": [
             # arcade's y-axis starts at the bottom of the screen, so these are
             # measured from the bottom-left corner of the map
@@ -78,7 +78,7 @@ levels = {
     },
 
     2: {
-        "map": "./resources/images/backgrounds/map.gif",
+        "map": "./resources/images/maps/map.gif",
         "waypoints": [
             # arcade's y-axis starts at the bottom of the screen, so these are
             # measured from the bottom-left corner of the map
