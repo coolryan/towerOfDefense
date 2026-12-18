@@ -278,8 +278,8 @@ levels = {
 
     4: {
         # One long S-shaped road from the top right to the left. A second road
-        # comes in from the middle right and splits around the small field in
-        # the middle: one way is a shortcut, the other joins the S.
+        # comes in from the middle right, loops round the tip of the small
+        # field in the middle and joins the S.
         "map": "./resources/images/maps/map4.jpeg",
         "paths": [
             [   # the whole S
@@ -303,23 +303,11 @@ levels = {
                 (200, 282),
                 (0, 285), # exit point (left)
             ],
-            [   # shortcut from the middle right, straight down to the second bend
-                (1280, 385), # spawn point (right, middle)
-                (1100, 370),
-                (980, 330),
-                (965, 245), # second bend (right)
-                (930, 195),
-                (820, 180),
-                (680, 205),
-                (540, 240),
-                (400, 270),
-                (200, 282),
-                (0, 285), # exit point (left)
-            ],
             [   # from the middle right, round the tip of the middle field, then the rest of the S
-                (1280, 425), # spawn point (right, middle)
-                (1000, 432),
-                (800, 425),
+                (1280, 385), # spawn point (right, middle)
+                (1150, 395),
+                (1000, 420),
+                (800, 430),
                 (700, 405),
                 (640, 370), # round the tip of the middle field
                 (700, 330),
