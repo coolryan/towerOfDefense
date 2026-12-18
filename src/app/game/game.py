@@ -1,4 +1,5 @@
 import arcade
+import random
 from entities.entity import *
 from entities.towerTypes import TowerType
 from configs.settings import *
@@ -13,20 +14,26 @@ TOWER_KEYS = [
 ]
 
 levels = {
-    # List of (x, y) coordinates represenating the turns on the map path
+    # "paths" is a list of paths. Each path is a list of (x, y) coordinates
+    # representing the turns on the map, from where enemies spawn to the exit.
+    # When a map has more than one path, each enemy picks one at random.
+    #
+    # The map image is stretched to fill the 1280 x 720 window, so all of these
+    # are window coordinates. arcade's y-axis starts at the bottom of the
+    # screen, so they are measured from the bottom-left corner of the map.
     1: {
         "map": "./resources/images/maps/map.gif",
-        "waypoints": [
-            # arcade's y-axis starts at the bottom of the screen, so these are
-            # measured from the bottom-left corner of the map
-            (0, 340), # spawn point (left side)
-            (280, 340), # first turn (goes up)
-            (280, 515), # second turn (goes right, across the top bridge)
-            (1240, 515), # third turn (goes down)
-            (1240, 340), # fourth turn (goes left)
-            (1000, 340), # fifth turn (goes down)
-            (1000, 245), # sixth turn (goes right)
-            (1280, 245), # exit point (right side)
+        "paths": [
+            [
+                (0, 340), # spawn point (left side)
+                (280, 340), # first turn (goes up)
+                (280, 515), # second turn (goes right, across the top bridge)
+                (1240, 515), # third turn (goes down)
+                (1240, 340), # fourth turn (goes left)
+                (1000, 340), # fifth turn (goes down)
+                (1000, 245), # sixth turn (goes right)
+                (1280, 245), # exit point (right side)
+            ],
         ],
         "towerLocations": [
             # each spot is on open grass next to the path, in path order
@@ -78,29 +85,55 @@ levels = {
     },
 
     2: {
-        "map": "./resources/images/maps/map.gif",
-        "waypoints": [
-            # arcade's y-axis starts at the bottom of the screen, so these are
-            # measured from the bottom-left corner of the map
-            (0, 340), # spawn point (left side)
-            (280, 340), # first turn (goes up)
-            (280, 515), # second turn (goes right, across the top bridge)
-            (1240, 515), # third turn (goes down)
-            (1240, 340), # fourth turn (goes left)
-            (1000, 340), # fifth turn (goes down)
-            (1000, 245), # sixth turn (goes right)
-            (1280, 245), # exit point (right side)
+        # Enemies come up the road at the bottom, which splits in two around
+        # the farm island. Both sides cross the river and meet again at the
+        # exit at the top.
+        "map": "./resources/images/maps/map2.png",
+        "paths": [
+            [   # left side, over the lower-left bridge
+                (575, 0), # spawn point (bottom)
+                (575, 160), # the fork
+                (530, 205),
+                (440, 270), # lower-left bridge
+                (360, 330),
+                (320, 400), # up the left side
+                (320, 500),
+                (370, 580),
+                (470, 630), # across the top
+                (600, 650),
+                (700, 670),
+                (700, 720), # exit point (top)
+            ],
+            [   # right side, over the upper-right bridge
+                (575, 0), # spawn point (bottom)
+                (575, 160), # the fork
+                (640, 195),
+                (800, 195), # along the bottom
+                (920, 210),
+                (1000, 260), # up the right side
+                (1020, 360),
+                (1000, 450),
+                (930, 520),
+                (850, 570), # upper-right bridge
+                (760, 620),
+                (700, 670),
+                (700, 720), # exit point (top)
+            ],
         ],
         "towerLocations": [
-            # each spot is on open grass next to the path, in path order
-            (136, 396), # above the entry road
-            (295, 285), # grass just outside the bottom-left corner of the path
-            (336, 576), # above the top-left corner
-            (772, 616), # above the road, just before the top bridge
-            (824, 460), # below the road, just before the top bridge
-            (1028, 460), # below the road, just after the top bridge
-            (1150, 420), # inside the right-hand loop
-            (1176, 192), # below the exit road
+            # the dirt patches with signs on them in the map picture
+            (595, 540), # inside the loop, top
+            (705, 540),
+            (495, 515),
+            (428, 395), # inside the loop, left
+            (608, 255), # inside the loop, bottom
+            (725, 250),
+            (835, 262),
+            (855, 450), # inside the loop, right
+            (910, 345),
+            (295, 300), # outside the loop, by the left bridge
+            (800, 135), # outside the loop, below the bottom road
+            (955, 155),
         ],
         "enemyWaves": [
             {
@@ -134,6 +167,221 @@ levels = {
                     {
                         "time": 10,
                         "enemyLevels": [3, 3, 3, 3, 3]
+                    }
+                ]
+            }
+        ]
+    },
+
+    3: {
+        # Three ways in on the right and top, two ways out on the left.
+        "map": "./resources/images/maps/map3.jpeg",
+        "paths": [
+            [   # from the top, down and around to the upper exit
+                (680, 720), # spawn point (top)
+                (680, 590),
+                (580, 545),
+                (460, 500),
+                (400, 420),
+                (300, 395),
+                (0, 390), # exit point (left, upper)
+            ],
+            [   # from the right, along the middle road, then down to the lower exit
+                (1280, 385), # spawn point (right, middle)
+                (700, 390),
+                (650, 330), # down the middle road
+                (620, 240),
+                (500, 210),
+                (300, 235),
+                (150, 215),
+                (0, 200), # exit point (left, lower)
+            ],
+            [   # from the right, straight along the bottom road
+                (1280, 205), # spawn point (right, bottom)
+                (900, 205),
+                (760, 180),
+                (420, 200),
+                (300, 235),
+                (150, 215),
+                (0, 200), # exit point (left, lower)
+            ],
+            [   # from the top, the long way round on the right, then down the middle
+                (680, 720), # spawn point (top)
+                (680, 580),
+                (800, 545),
+                (920, 520),
+                (960, 440),
+                (900, 400),
+                (700, 390),
+                (650, 330), # down the middle road
+                (620, 240),
+                (500, 210),
+                (300, 235),
+                (150, 215),
+                (0, 200), # exit point (left, lower)
+            ],
+        ],
+        "towerLocations": [
+            # the dirt patches with signs on them in the map picture
+            (553, 600), # top, either side of the top road
+            (773, 600),
+            (318, 460), # above the upper exit road
+            (533, 470), # the middle island, top row
+            (636, 470),
+            (740, 470),
+            (345, 325), # between the two exit roads
+            (570, 340),
+            (500, 282),
+            (785, 345), # the right-hand field
+            (783, 270),
+            (895, 268),
+            (708, 228),
+            (850, 148), # below the bottom road
+        ],
+        "enemyWaves": [
+            {
+                "startTime": 1,
+                "phrases": [
+                    {
+                        "time": 0,
+                        "enemyLevels": [2, 2]
+                    },
+                    {
+                        "time": 5,
+                        "enemyLevels": [2, 2, 3]
+                    },
+                    {
+                        "time": 10,
+                        "enemyLevels": [2, 3, 3, 3]
+                    }
+                ]
+            },
+            {
+                "startTime": 18,
+                "phrases": [
+                    {
+                        "time": 0,
+                        "enemyLevels": [3, 3]
+                    },
+                    {
+                        "time": 5,
+                        "enemyLevels": [3, 3, 4]
+                    },
+                    {
+                        "time": 10,
+                        "enemyLevels": [3, 4, 4, 4]
+                    }
+                ]
+            }
+        ]
+    },
+
+    4: {
+        # One long S-shaped road from the top right to the left. A second road
+        # comes in from the middle right and splits around the small field in
+        # the middle: one way is a shortcut, the other joins the S.
+        "map": "./resources/images/maps/map4.jpeg",
+        "paths": [
+            [   # the whole S
+                (1280, 555), # spawn point (right, top, by the skull)
+                (1000, 565),
+                (700, 560),
+                (560, 545),
+                (480, 510), # first bend (left)
+                (450, 455),
+                (480, 405),
+                (560, 375),
+                (700, 330),
+                (820, 310),
+                (920, 300),
+                (965, 245), # second bend (right)
+                (930, 195),
+                (820, 180),
+                (680, 205),
+                (540, 240),
+                (400, 270),
+                (200, 282),
+                (0, 285), # exit point (left)
+            ],
+            [   # shortcut from the middle right, straight down to the second bend
+                (1280, 385), # spawn point (right, middle)
+                (1100, 370),
+                (980, 330),
+                (965, 245), # second bend (right)
+                (930, 195),
+                (820, 180),
+                (680, 205),
+                (540, 240),
+                (400, 270),
+                (200, 282),
+                (0, 285), # exit point (left)
+            ],
+            [   # from the middle right, round the tip of the middle field, then the rest of the S
+                (1280, 425), # spawn point (right, middle)
+                (1000, 432),
+                (800, 425),
+                (700, 405),
+                (640, 370), # round the tip of the middle field
+                (700, 330),
+                (820, 310),
+                (920, 300),
+                (965, 245), # second bend (right)
+                (930, 195),
+                (820, 180),
+                (680, 205),
+                (540, 240),
+                (400, 270),
+                (200, 282),
+                (0, 285), # exit point (left)
+            ],
+        ],
+        "towerLocations": [
+            # the dirt patches with signs on them in the map picture
+            (505, 590), # above the top road
+            (625, 610),
+            (610, 470), # the top field, between the top road and the middle
+            (745, 495),
+            (888, 495),
+            (815, 375), # the middle field
+            (515, 320), # the bottom field
+            (645, 280),
+            (775, 250),
+            (405, 185), # below the bottom road
+            (525, 150),
+            (1000, 155),
+        ],
+        "enemyWaves": [
+            {
+                "startTime": 1,
+                "phrases": [
+                    {
+                        "time": 0,
+                        "enemyLevels": [2, 3]
+                    },
+                    {
+                        "time": 5,
+                        "enemyLevels": [3, 3, 3]
+                    },
+                    {
+                        "time": 10,
+                        "enemyLevels": [3, 3, 4, 4]
+                    }
+                ]
+            },
+            {
+                "startTime": 18,
+                "phrases": [
+                    {
+                        "time": 0,
+                        "enemyLevels": [4, 4]
+                    },
+                    {
+                        "time": 5,
+                        "enemyLevels": [4, 4, 4]
+                    },
+                    {
+                        "time": 10,
+                        "enemyLevels": [4, 5, 5, 5]
                     }
                 ]
             }
@@ -192,7 +440,7 @@ class TowerDefenseGame(arcade.Window):
 
         #self.enemy_path = [(0, 360), (1280, 360)]  # walk straight across the middle of the screen
         # These are filled in by load_level(), which reset() calls
-        self.enemy_path = []
+        self.enemy_paths = []  # every path enemies can take on this map
         self.tower_locations = []
         self.spawn_schedule = []  # (spawn time, enemy level) for every enemy still to come
         self.game_time = 0.0  # seconds since the current level started
@@ -235,14 +483,26 @@ class TowerDefenseGame(arcade.Window):
 
         self.load_level(1)
 
+    def sell_all_towers(self):
+        """Remove every tower and give back what it cost."""
+        for tower in self.tower_list:
+            self.gold += tower.tower_type.value.cost
+        self.tower_list.clear()
+        self.occupied_spots.clear()
+        self.projectile_list.clear()
+
     def load_level(self, level_number):
         """Point the map, enemy path, tower spots and enemy waves at the given level."""
         level_data = levels[level_number]
         self.current_level = level_number
 
         self.background_textures = [arcade.load_texture(level_data["map"])]
-        self.enemy_path = level_data["waypoints"]
+        self.enemy_paths = level_data["paths"]
         self.tower_locations = level_data["towerLocations"]
+
+        # Each level has its own map, so the old towers would be standing in
+        # the wrong places. Take them down and refund them so you can rebuild.
+        self.sell_all_towers()
 
         # Wave start times count from the start of the level, so restart the clock
         self.game_time = 0.0
@@ -293,7 +553,8 @@ class TowerDefenseGame(arcade.Window):
             # spawn every enemy whose time has come
             while self.spawn_schedule and self.spawn_schedule[0][0] <= self.game_time:
                 _, level = self.spawn_schedule.pop(0)
-                self.enemy_list.append(Enemy(self.enemy_path, level=level))
+                path = random.choice(self.enemy_paths)
+                self.enemy_list.append(Enemy(path, level=level))
 
             # enemies that make it to the exit cost us a life
             for enemy in list(self.enemy_list):
